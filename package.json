@@ -1,0 +1,23 @@
+{
+  "name": "sightline-3d-aim-trainer",
+  "version": "1.1.0",
+  "private": true,
+  "description": "视准 SIGHTLINE — 离线可用的 3D FPS 反应射击训练场",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node tools/build.mjs",
+    "test:unit": "node tests/analysis.test.mjs",
+    "test:e2e": "node tests/smoke.mjs",
+    "test:pointerlock": "node tests/pointerlock.mjs",
+    "test": "node tests/analysis.test.mjs && node tests/smoke.mjs",
+    "test:visual": "node tests/visual.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.61.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

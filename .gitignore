@@ -1,0 +1,13 @@
+# 依赖
+node_modules/
+
+# 系统文件
+.DS_Store
+
+# 截图与构建产物（本地保留，不入库）
+shots/
+dist/
+
+# 日志与临时文件
+*.log
+.workbuddy/

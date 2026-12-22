@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视准 SIGHTLINE · 工程复盘与设计决策</title>
+<meta name="description" content="视准 SIGHTLINE 3D FPS 反应射击训练工具从需求到交付的完整工程复盘：做了什么、为什么这么干、踩过哪些坑、如何验证。">
+<!-- cover:variant=居中, reason=工程复盘以事实与决策为主，居中封面最克制，并与文末结语首尾呼应 -->
+<!-- visual:images=0, art=仅 CSS 渐变、点阵与伪元素光斑, icons=none, motion=none, reason=技术复盘不需要配图与图标，以时间线、表格、指标卡和可读排版承载信息 -->
+<style>
+:root {
+  --c-primary: #3C67FF;
+  --c-accent: #13C2C2;
+  --c-primary_light: #DCE6FF;
+  --c-accent_light: #D8F5F5;
+  --c-primary_dark: #2B4FD4;
+  --c-accent_dark: #0FA0A0;
+  --c-accent_bg: #EAF2FF;
+  --c-bg_deep: #E9F1FD;
+  --c-bg_gradient_a: #F9FAFC;
+  --c-bg_gradient_b: #E3EEFF;
+  --c-bg_gradient_c: #EDF3FF;
+  --c-gradient_start: #3C67FF;
+  --c-gradient_mid: #4E8CFF;
+  --c-gradient_end: #13C2C2;
+  --c-header_grad_a: #DCE6FF;
+  --c-header_grad_b: #D8F5F5;
+  --c-bg: #F7F8FA;
+  --c-card: #FFFFFF;
+  --c-text: #1F2329;
+  --c-text_secondary: #5C6273;
+  --c-border: #E3E6EB;
+  --c-success: #0ABF7C;
+  --c-warning: #FE9611;
+  --c-danger: #F54545;
+  --c-success_bg: #E6F9F1;
+  --c-success_text: #0E7A50;
+  --c-warning_bg: #FFF6E9;
+  --c-warning_text: #B46510;
+  --c-danger_bg: #FDEAEA;
+  --c-danger_text: #C23232;
+  --c-info_bg: #EAF2FF;
+  --c-info_text: #2B4FD4;
+  --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+  --font-sans: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", "Noto Sans SC", sans-serif;
+  --font-num: "DIN Condensed", "Avenir Next Condensed", "Bahnschrift Condensed", "Arial Narrow", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+/* ========== Reset & Base ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { min-height: 100%; }
+body {
+  position: relative;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 38px 24px 52px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.78;
+  color: var(--c-text);
+  background: linear-gradient(160deg, var(--c-bg_gradient_a) 0%, var(--c-card) 45%, var(--c-bg_gradient_b) 100%);
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 32% at 8% 6%, rgba(60, 103, 255, 0.10) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 30% at 94% 92%, rgba(19, 194, 194, 0.11) 0%, transparent 58%);
+}
+body > * { position: relative; z-index: 1; }
+code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--c-bg_deep);
+  color: var(--c-primary_dark);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+
+/* ========== 封面 ========== */
+.title {
+  position: relative;
+  overflow: hidden;
+  padding: 44px 40px 34px;
+  margin-bottom: 24px;
+  text-align: center;
+  color: #FFFFFF;
+  border-radius: 18px;
+  background: linear-gradient(132deg, #1B2A5E 0%, var(--c-gradient_start) 42%, var(--c-gradient_mid) 74%, var(--c-gradient_end) 100%);
+  box-shadow: 0 16px 40px rgba(32, 64, 160, 0.24);
+}
+.title::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 12% 88%, rgba(255, 255, 255, 0.18) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 42% at 88% 8%, rgba(216, 245, 245, 0.2) 0%, transparent 58%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 56px);
+}
+.title > *:not([data-decor="true"]) { position: relative; z-index: 1; }
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.8);
+}
+.title h1 {
+  margin: 14px 0 0;
+  font-family: var(--font-serif);
+  font-size: 50px;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.015em;
+  color: #FFFFFF;
+  text-shadow: 0 4px 22px rgba(10, 24, 70, 0.25);
+}
+.title .accent-line {
+  width: 58px;
+  height: 3px;
+  margin: 16px auto 16px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #FFFFFF 0%, rgba(255, 255, 255, 0.45) 100%);
+}
+.title .title-lead {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #FFFFFF;
+  line-height: 1.5;
+}
+.title .title-desc {
+  max-width: 35em;
+  margin: 9px auto 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.82);
+}
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px auto 0;
+}
+.status-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.title-meta {
+  display: flex;
+  width: 100%;
+  max-width: 640px;
+  margin: 22px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+.title-meta .meta-item { flex: 1 1 0; min-width: 0; text-align: center; }
+.title-meta .meta-item + .meta-item { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+.title-meta .value {
+  display: block;
+  font-family: var(--font-num);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #FFFFFF;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.title-meta .label {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* ========== 章节标题 ========== */
+.sec-tag {
+  margin: 38px 0 7px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--c-primary);
+}
+h1.heading {
+  margin: 0 0 15px;
+  padding-left: 16px;
+  border-left: 4px solid var(--c-primary);
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+h2.heading {
+  margin: 26px 0 11px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--c-border);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--c-text);
+}
+h3 { font-family: var(--font-sans); }
+
+/* ========== 正文 / 列表 ========== */
+.paragraph {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--c-text);
+}
+.paragraph.lead { font-size: 15.5px; line-height: 1.9; }
+.paragraph strong { color: var(--c-text); font-weight: 700; }
+.list { margin: 0 0 14px; padding-left: 22px; font-size: 14px; line-height: 1.82; color: var(--c-text); }
+.list li { margin-bottom: 7px; }
+.list li::marker { color: var(--c-primary); font-weight: 700; }
+.list strong { color: var(--c-primary_dark); }
+.list li:last-child { margin-bottom: 0; }
+
+/* ========== 卡片化章节容器 ========== */
+.doc-section {
+  margin: 0 0 16px;
+  padding: 20px 24px 18px;
+  border: 1px solid var(--c-border);
+  border-radius: 14px;
+  background: var(--c-card);
+  box-shadow: 0 2px 12px rgba(28, 55, 130, 0.05);
+}
+.doc-section.alt {
+  background: linear-gradient(180deg, var(--c-bg_deep) 0%, var(--c-accent_bg) 100%);
+  border-color: #D2DEF8;
+  box-shadow: none;
+}
+.doc-section > :last-child { margin-bottom: 0; }
+
+/* ========== callout ========== */
+.callout {
+  margin: 0 0 16px;
+  padding: 14px 20px;
+  border-left: 4px solid var(--c-accent);
+  border-radius: 8px;
+  background: var(--c-accent_light);
+}
+.callout[data-variant="tip"] { background: var(--c-accent_light); border-left-color: var(--c-accent); }
+.callout[data-variant="warning"] { background: var(--c-warning_bg); border-left-color: var(--c-warning); }
+.callout[data-variant="quote"] { background: var(--c-info_bg); border-left-color: var(--c-primary); }
+.callout p { margin: 0; font-size: 13.5px; line-height: 1.8; color: var(--c-text); }
+.callout strong { color: var(--c-primary_dark); }
+.callout[data-variant="warning"] strong { color: var(--c-warning_text); }
+
+/* ========== 表格 ========== */
+.table-wrap {
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-card);
+  box-shadow: 0 2px 12px rgba(28, 55, 130, 0.05);
+}
+.table-caption {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--c-border);
+  background: linear-gradient(135deg, var(--c-primary_light) 0%, var(--c-accent_light) 100%);
+  color: var(--c-primary_dark);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+table.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.8px;
+  line-height: 1.65;
+}
+table.table thead th {
+  padding: 10px 11px;
+  border-bottom: 2px solid var(--c-border);
+  background: var(--c-accent_bg);
+  color: var(--c-primary_dark);
+  font-weight: 700;
+  text-align: left;
+  word-break: break-word;
+}
+table.table tbody td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text);
+  vertical-align: top;
+  word-break: break-word;
+}
+table.table tbody tr:nth-child(even) td { background: rgba(234, 242, 255, 0.42); }
+table.table tbody tr:last-child td { border-bottom: none; }
+table.table tbody td strong { color: var(--c-primary_dark); font-weight: 700; }
+table.table tbody tr.total-row td { background: var(--c-info_bg); font-weight: 600; }
+
+/* ========== stat ========== */
+.stat-grid { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+.stat {
+  flex: 1 1 170px;
+  min-width: 0;
+  padding: 18px 12px 16px;
+  border: 1px solid var(--c-border);
+  border-top: 3px solid var(--c-primary);
+  border-radius: 12px;
+  background: var(--c-card);
+  box-shadow: 0 2px 12px rgba(28, 55, 130, 0.05);
+  text-align: center;
+}
+.stat:nth-child(2) { border-top-color: var(--c-accent); }
+.stat:nth-child(3) { border-top-color: var(--c-warning); }
+.stat:nth-child(4) { border-top-color: var(--c-success); }
+.stat .num {
+  font-family: var(--font-num);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: var(--c-primary_dark);
+}
+.stat .label { margin-top: 5px; font-size: 11.5px; line-height: 1.55; color: var(--c-text_secondary); }
+
+/* ========== timeline ========== */
+.timeline { list-style: none; margin: 0 0 14px; padding: 0; }
+.timeline li {
+  position: relative;
+  margin-left: 6px;
+  padding-left: 26px;
+  padding-bottom: 15px;
+  border-left: 2px solid var(--c-primary_light);
+}
+.timeline li:last-child { padding-bottom: 0; border-left-color: transparent; }
+.timeline li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--c-card);
+  border-radius: 50%;
+  background: var(--c-primary);
+  box-shadow: 0 0 0 2px var(--c-primary_light);
+}
+.timeline strong { display: block; font-size: 13.5px; font-weight: 700; color: var(--c-primary_dark); line-height: 1.5; }
+.timeline p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.78; color: var(--c-text_secondary); }
+.timeline p strong { display: inline; font-size: inherit; color: var(--c-text); }
+
+/* ========== code ========== */
+.code {
+  margin: 0 0 16px;
+  padding: 15px 20px;
+  overflow-x: auto;
+  border-left: 4px solid var(--c-accent);
+  border-radius: 10px;
+  background: var(--c-text);
+  color: var(--c-accent_bg);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.75;
+  white-space: pre;
+}
+.code code { padding: 0; background: transparent; color: inherit; font-family: inherit; font-size: inherit; }
+
+/* ========== card grid ========== */
+.card-grid { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 16px; }
+.card-grid[data-cols="2"] .card { flex: 1 1 calc((100% - 14px) / 2); min-width: 0; }
+.card-grid[data-cols="3"] .card { flex: 1 1 calc((100% - 28px) / 3); min-width: 0; }
+.card-grid[data-cols="4"] .card { flex: 1 1 calc((100% - 42px) / 4); min-width: 0; }
+.card {
+  padding: 17px 18px 16px;
+  border: 1px solid var(--c-border);
+  border-top: 3px solid var(--c-primary);
+  border-radius: 12px;
+  background: var(--c-card);
+  box-shadow: 0 2px 12px rgba(28, 55, 130, 0.05);
+}
+.card:nth-child(even) { border-top-color: var(--c-accent); }
+.card h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 700; line-height: 1.5; color: var(--c-primary_dark); }
+.card p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--c-text_secondary); }
+.card p strong { color: var(--c-text); }
+
+/* ========== divider ========== */
+.divider { margin: 26px 0 18px; text-align: center; user-select: none; }
+.divider .line { display: inline-block; width: 44px; height: 1px; vertical-align: middle; background: linear-gradient(to right, transparent, var(--c-primary_light)); }
+.divider .line:last-child { background: linear-gradient(to left, transparent, var(--c-primary_light)); }
+.divider .diamond { display: inline-block; width: 7px; height: 7px; margin: 0 12px; vertical-align: middle; transform: rotate(45deg); background: var(--c-accent); border-radius: 1px; box-shadow: 0 0 0 2px var(--c-bg); }
+
+/* ========== 尾页 ========== */
+.title.end_page {
+  margin-top: 22px;
+  margin-bottom: 0;
+  padding: 36px 34px 32px;
+  color: var(--c-text);
+  background: linear-gradient(135deg, var(--c-primary_light) 0%, var(--c-accent_light) 100%);
+  border: 1px solid #D2DEF8;
+  box-shadow: none;
+}
+.title.end_page::before,
+.title.end_page::after { content: none; }
+.title.end_page .eyebrow { color: var(--c-primary_dark); }
+.title.end_page h1 { margin-top: 12px; font-size: 27px; color: var(--c-primary_dark); text-shadow: none; }
+.title.end_page .accent-line { margin: 13px auto 14px; background: linear-gradient(90deg, var(--c-primary) 0%, var(--c-accent) 100%); }
+.title.end_page p { max-width: 38em; margin: 0 auto; font-family: var(--font-sans); font-size: 13.5px; font-weight: 400; letter-spacing: 0; line-height: 1.85; color: var(--c-text_secondary); }
+.title.end_page p code { color: var(--c-primary_dark); background: rgba(255, 255, 255, 0.72); }
+
+/* ========== 响应式 ========== */
+@media screen and (max-width: 640px) {
+  body { padding: 16px 14px 36px; }
+  .title { padding: 30px 18px 24px; border-radius: 14px; }
+  .title h1 { font-size: 34px; }
+  .title .title-lead { font-size: 17px; }
+  .title .title-desc { font-size: 12.5px; }
+  .title-meta .value { font-size: 23px; }
+  .title-meta .label { font-size: 10px; letter-spacing: 0.02em; }
+  .eyebrow { font-size: 10.5px; letter-spacing: 0.16em; line-height: 1.6; }
+  .sec-tag { margin-top: 30px; font-size: 11px; }
+  h1.heading { font-size: 22.5px; padding-left: 13px; }
+  h2.heading { font-size: 18px; }
+  .paragraph, .paragraph.lead { font-size: 14px; line-height: 1.82; }
+  .doc-section { padding: 16px 15px 14px; }
+  .callout { padding: 12px 14px; }
+  .callout p { font-size: 13px; }
+  .card-grid[data-cols="2"] .card, .card-grid[data-cols="3"] .card { flex-basis: 100%; }
+  .card { padding: 14px 15px 13px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat { padding: 14px 8px 12px; }
+  .stat .num { font-size: 28px; }
+  .stat .label { font-size: 10.5px; }
+  .table-caption { padding: 9px 10px; font-size: 11.5px; }
+  table.table { font-size: 11.5px; line-height: 1.58; }
+  table.table thead th { padding: 8px 7px; }
+  table.table tbody td { padding: 7px 7px; }
+  .code { font-size: 11.5px; padding: 13px 14px; }
+  .timeline li { padding-bottom: 13px; }
+  .timeline strong { font-size: 13px; }
+  .timeline p { font-size: 12.5px; }
+  .title.end_page { padding: 28px 18px 26px; }
+  .title.end_page h1 { font-size: 22px; }
+}
+
+/* ========== 打印优化 ========== */
+@media print {
+  body { max-width: none; margin: 0 !important; padding: 0 !important; background: var(--c-bg); -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body::before { display: none; }
+  .title, .title.end_page { border-radius: 0; box-shadow: none; }
+  .doc-section, .card, .stat, .table-wrap { box-shadow: none; }
+  .table-wrap table { break-inside: auto; }
+  table.table tr { break-inside: avoid; }
+  table.table thead { display: table-header-group; }
+  .card, .callout, .stat { break-inside: avoid !important; }
+  .timeline { break-inside: auto; }
+  .timeline li { break-inside: avoid; }
+  .stat-grid[data-cols="4"] { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat-grid[data-cols="4"] .stat { flex: none; min-width: 0; padding: 14px 8px; }
+  .stat-grid[data-cols="4"] .stat .num { font-size: 25px; }
+  .stat-grid[data-cols="4"] .stat .label { font-size: 10px; margin-top: 4px; }
+  .card-grid[data-cols="2"] .card { flex: 1 1 calc((100% - 14px) / 2); }
+  .code { white-space: pre-wrap; word-break: break-word; }
+  .divider { display: none; }
+}
+</style>
+</head>
+<body class="mode-doc" data-palette="ink-blue">
+
+  <!-- ===== 封面 ===== -->
+  <section class="title">
+    <span class="eyebrow">ENGINEERING RETROSPECTIVE · 2026.12.22</span>
+    <h1>视准 SIGHTLINE</h1>
+    <div class="accent-line"></div>
+    <p class="title-lead">3D FPS 反应射击训练场 · 工程复盘与设计决策</p>
+    <p class="title-desc">从需求到交付的完整工作记录：每个阶段做了什么、为什么这样选择、踩过哪些坑，以及下一次可以怎样做得更好。</p>
+    <div class="badge-row">
+      <span class="status-pill">离线单页</span>
+      <span class="status-pill">Three.js r160</span>
+      <span class="status-pill">桌面 + 移动端</span>
+      <span class="status-pill">125 项检查通过</span>
+    </div>
+    <div class="title-meta">
+      <div class="meta-item"><span class="value">10,064</span><span class="label">行工程代码与测试</span></div>
+      <div class="meta-item"><span class="value">125</span><span class="label">项自动化检查通过</span></div>
+      <div class="meta-item"><span class="value">16</span><span class="label">张桌面与移动端截图</span></div>
+    </div>
+  </section>
+
+  <!-- ===== v1.1 补记 ===== -->
+  <div class="sec-tag">v1.1 · UPDATE</div>
+  <h1 class="heading" id="s0">版本补记：三条反馈带来的重构</h1>
+  <p class="paragraph">v1.0 交付后，用户给出了三条非常具体的反馈：① 页面帧率偏低；② 射击场景难看，“太阳”对着眼睛难受，希望换成大型灰色混凝土室内靶场，并再加一个城镇射击场；③ 球形靶不直观，要换成人形靶子。v1.1 没有为原设计辩护，而是针对这三点重写了场景层与靶标层；下面正文保留 v1.0 的工程过程作为基线，受影响的决策、文件地图与验证数字已同步更新，新增问题记录在 6.3。</p>
+  <div class="card-grid" data-cols="3" data-layout="row">
+    <div class="card">
+      <h3>反馈 ① · 帧率优化</h3>
+      <p><strong>改了什么：</strong>枪模 50 余件按材质合并成 7 个网格；静态场景改用 InstancedMesh；阴影改为 1024 PCF，只让活靶投影；移除全部 backdrop-filter；DPR 上限降为 1.5 / 1.25，并加自适应分辨率与阴影自动回落；大厅、暂停、复盘背景节流到 30 / 20 / 15 fps。</p>
+    </div>
+    <div class="card">
+      <h3>反馈 ② · 两套新场景</h3>
+      <p><strong>改了什么：</strong>删除暮色天空与太阳光晕。默认是约 32×42m、净高 11.4m 的灰色混凝土室内靶场（灯带、墙板、挡弹墙、车道牌、射击台）；新增阴天城镇街区（店面招牌、钟楼、水塔、路灯、汽车、行道树）。大厅新增场景开关，场景不进入难度指纹。</p>
+    </div>
+    <div class="card">
+      <h3>反馈 ③ · 人形轮廓靶</h3>
+      <p><strong>改了什么：</strong>球体换成带胸环的站立人形轮廓（头、肩臂、躯干、双腿、胸部靶心）。命中改为轮廓多边形点内判定并外扩 10%，分头 / 躯干 / 肢体反馈，两腿空隙不再误判。负俯角靶自动拉近并放低支撑杆，高仰角靶落在加高后的顶棚之下。</p>
+    </div>
+  </div>
+  <p class="paragraph">本机同环境一次基准（1440×900、全特效，非所有设备保证）：SwiftShader 软件渲染下，大厅 9.29 → 28.8 fps，室内训练 7.55 → 11.6 fps，自适应画质收敛后室内训练约 22 fps；M2 Pro 有头 Chrome 在 DPR 2（画布上限 1.5）下，大厅 120.4 fps、室内训练 100.9 fps、城镇训练 120.2 fps。绘制调用：室内训练约 39 次，城镇训练约 75–83 次。</p>
+
+  <!-- ===== 01 任务与交付 ===== -->
+  <div class="sec-tag">01 · SCOPE &amp; DELIVERY</div>
+  <h1 class="heading" id="s1">任务与交付结果</h1>
+  <p class="paragraph lead">原始需求很具体：在工作区新建一个网页版 3D FPS 射击训练工具，让用户用左键击发不同延迟、不同方位出现的目标；每轮结束后，页面必须反馈准确性、反应与效率，和之前的成绩对比，并给出提升建议。“用最强能力、不保留”被翻译成三个可检验的标准：<strong>训练要像真正的射击训练，反馈要能指导下一轮，离线双击就能用。</strong></p>
+
+  <div class="stat-grid" data-cols="4" data-layout="row">
+    <div class="stat"><div class="num">33</div><div class="label">项单元测试全部通过，含人形轮廓、靶标摆放与场景字段</div></div>
+    <div class="stat"><div class="num">84</div><div class="label">项端到端检查通过，覆盖桌面、离线、城镇与移动端</div></div>
+    <div class="stat"><div class="num">8</div><div class="label">项真实指针锁定检查通过，需有头 Chrome</div></div>
+    <div class="stat"><div class="num">16</div><div class="label">张视觉截图，覆盖两套场景与 1440×900 / 390×844</div></div>
+  </div>
+
+  <p class="paragraph">最终交付物是一套离线可用的静态站点，业务脚本被打进约 804KB 的单个文件：10 个 JavaScript 模块共 6,380 行，加上 1,429 行样式、218 行页面结构、1,965 行测试脚本与 72 行服务 / 构建工具，合计 <strong>10,064 行</strong>。前端依赖只有 Three.js r160，它和全部业务代码被 esbuild 打进一个经典 IIFE 包，所以 <code>index.html</code> 既能通过本地服务器访问，也能直接双击以 <code>file://</code> 离线运行。</p>
+
+  <aside class="callout" data-variant="tip">
+    <p><strong>一句话版本：</strong>《视准 SIGHTLINE》把“选参数 → 倒计时 → 出靶 → 转向 → 左键击发 → 复盘对比 → 采纳处方再练”做成一个闭环；成绩、偏好与历史只写入当前浏览器的 localStorage，最多保留 40 轮，不上传任何数据。</p>
+  </aside>
+
+  <aside class="callout" data-variant="quote">
+    <p><strong>关于这份文档：</strong>它不复述模型内部的逐字推理，而是以可复核的方式记录完整工作过程与决策依据：现象、备选方案、选择理由、验证证据与事后反思。另一位工程师读完应能理解每个关键决定为什么被做出，并在需要时复现或推翻它。</p>
+  </aside>
+
+  <!-- ===== 02 工作全景 ===== -->
+  <div class="sec-tag">02 · WORK TIMELINE</div>
+  <h1 class="heading" id="s2">工作全景：从空白目录到交付版本</h1>
+  <p class="paragraph">实际推进不是“先写完再测试”的单向流水线，而是“设计 → 实现 → 真机验证 → 批量修复”的反复循环。下面八个阶段按发生顺序记录，每个阶段都包含产出与当时的判断依据。</p>
+
+  <div class="doc-section">
+    <ol class="timeline">
+      <li>
+        <strong>阶段 01 · 侦察与定调</strong>
+        <p>先查看工作区已有的 3D 项目与可用工具：本地有三份 Three.js r160，Node 24 可用，环境中有 Playwright 与 esbuild；同时确认无头 Chromium 的 WebGL 可借助 SwiftShader 运行。据此定下“Three.js + 经典单包 + 本机存档”，并主动否掉纯 Canvas 2D 伪 3D 与常见的暗底霓虹路线。</p>
+      </li>
+      <li>
+        <strong>阶段 02 · 工程骨架与约定</strong>
+        <p>新建 <code>sightline-3d/</code>，复制 <code>three.module.js</code>，写 <code>package.json</code>、本地静态服务器与打包脚本。约定分层：配置、分析、存档、音频、场景、雷达、图表、控制器各自成文件；界面和 3D 渲染都不直接计算成绩。</p>
+      </li>
+      <li>
+        <strong>阶段 03 · 规则与算法先行</strong>
+        <p>先写 <code>config.js</code>、<code>analysis.js</code>、<code>storage.js</code>：参数校验与步进、五套预设、难度配置指纹、四维评分、角度热区、历史对比、确定性处方规则和本地存档。用 29 项 Node 单元测试先把“算对”钉死，再接界面。</p>
+      </li>
+      <li>
+        <strong>阶段 04 · 3D 试射场与声音</strong>
+        <p>v1.0 先在 <code>scene.js</code> 里搭黄昏天空着色器、巨型校准环、成排建筑剪影、方位刻度地面、球状靶标与几何体枪模；音效用 WebAudio 实时合成，所有贴图由 Canvas 现画。v1.1 按用户反馈把场景层重写为室内 / 城镇两套场景，并把球靶改为人形轮廓靶（见开头补记）。</p>
+      </li>
+      <li>
+        <strong>阶段 05 · 产品界面与复盘报告</strong>
+        <p>完成大厅（宣言 + 预设面板）、训练 HUD（计时、指标、视轴雷达、准星与命中反馈）、暂停层，以及“纸本弹道成绩单”式复盘：评分与评级、上轮对比、两张图表、3×3 角度热区、方位诊断和三条可一键采纳的处方；同时做移动端触控版。</p>
+      </li>
+      <li>
+        <strong>阶段 06 · 首次真机验证</strong>
+        <p>用 Playwright 截图检查，发现首屏默认显示“自定义训练”、大厅演示靶在训练中仍然可见、手机复盘底部异常空白、倒计时数字在软件渲染下不可见等问题；同时确认无头浏览器无法获取指针锁定，于是加入自动降级的兼容模式。</p>
+      </li>
+      <li>
+        <strong>阶段 07 · 批量修复与回归</strong>
+        <p>把问题合并成清单逐项修复，补齐 <code>smoke.mjs</code> 的测试段、<code>pointerlock.mjs</code> 的真实有头测试和 <code>visual.mjs</code> 截图脚本；期间修正了评分差值、稳定性规则不触发、处方冲突、移动端页脚撑高、热区颜色口径等十余处问题。v1.1 又新增人形靶分区测试 D2，最终为 33 单元 + 84 端到端 + 8 指针锁定 + 16 张截图。</p>
+      </li>
+      <li>
+        <strong>阶段 08 · 打包、离线确认与交付</strong>
+        <p>重新生成 <code>dist/app.js</code>（v1.1 约 804KB），确认 <code>file://</code> 直接打开无报错，<code>npm test</code> 能自动拉起服务器并完成 33 + 84 项检查；再单独跑 8 项真实指针锁定测试；两套场景共整理 16 张桌面与移动端截图，并清理临时文件与后台进程。</p>
+      </li>
+    </ol>
+  </div>
+
+  <!-- ===== 03 设计决策 ===== -->
+  <div class="sec-tag">03 · KEY DECISIONS</div>
+  <h1 class="heading" id="s3">为什么是这个样子：十个关键设计决策</h1>
+  <p class="paragraph">每个决策都服务三个目标之一：训练有效性、反馈可解释、交付可靠性。下面先给十条决策的全景；最核心的评分与处方在下一章展开。</p>
+
+  <div class="card-grid" data-cols="2" data-layout="row">
+    <div class="card">
+      <h3>01 · 离线单页优先，不引入运行时网络依赖</h3>
+      <p><strong>为什么：</strong>训练工具不该因为 CDN、字体或网络故障打不开。Three.js 与全部源码用 esbuild 打进一个经典 IIFE 包，<code>file://</code> 双击可运行，页面加载零外部请求；界面只用系统字体。</p>
+    </div>
+    <div class="card">
+      <h3>02 · 真实场景，而不是抽象空间</h3>
+      <p><strong>为什么：</strong>v1.0 的暮色天空既刺眼又不够像靶场，v1.1 换成两套具体场景：灰色混凝土室内射击馆（高顶棚、荧光灯带、挡弹墙、射击台）与阴天小镇街区（店面、路灯、水塔、钟楼，无太阳）。场景只换环境，不改难度指纹；操作界面仍是冷色仪表盘，复盘切到暖色纸本。</p>
+    </div>
+    <div class="card">
+      <h3>03 · 人形轮廓靶：看到什么就按什么判</h3>
+      <p><strong>为什么：</strong>球形靶不直观。v1.1 改成带胸环的站立人形轮廓，并用同一套轮廓多边形做点内命中判定（外扩 10% 容错）；头、躯干、肢体有分区反馈，两腿空隙不会误判。角径仍决定靶标整体大小；后坐力只做视觉、不加随机散布，成绩取决于技术。</p>
+    </div>
+    <div class="card">
+      <h3>04 · 一次只出一个靶，首发与修正分开记</h3>
+      <p><strong>为什么：</strong>反应时间需要清晰的起点与终点。命中即消灭让准确率定义保持简单；第一发命中、后续修正、漏靶、空枪分别统计，才能回答“为什么慢”和“为什么偏”。</p>
+    </div>
+    <div class="card">
+      <h3>05 · 出靶分布是“有设计的随机”</h3>
+      <p><strong>为什么：</strong>纯随机容易连续出中心小角度，练不到甩枪。首靶偏温和；之后左右侧以约 66% 概率交替，幅度按平方根分布偏向大角度；俯仰也做轮换；漂移靶在设定幅度内做正弦往返。</p>
+    </div>
+    <div class="card">
+      <h3>06 · 参数对齐滑杆步进，预设保留个人灵敏度</h3>
+      <p><strong>为什么：</strong>预设必须与滑杆的量化网格一致，否则选完预设就会变成“自定义”。难度字段组成配置指纹用于同参数比较；灵敏度、声音与场景不影响难度，套用预设时保留个人偏好。</p>
+    </div>
+    <div class="card">
+      <h3>07 · 评分是四维加权，不是单一命中数</h3>
+      <p><strong>为什么：</strong>只奖励命中会鼓励乱点，只看速度会牺牲准确。准确 35%、反应 35%、首发 15%、稳定 15%，让“准、快、稳”互相制衡；小样本轮次不评级、不进最佳，避免虚高。</p>
+    </div>
+    <div class="card">
+      <h3>08 · 对比分三层：上轮、同参数、历史最佳</h3>
+      <p><strong>为什么：</strong>参数改变后分数不能直接比较。上轮差值给即时反馈，同参数最佳给公平对照，历史最佳给长期目标；上轮参数不同时明确标注“仅供参考”，不让玩家误读进步或退步。</p>
+    </div>
+    <div class="card">
+      <h3>09 · 建议由确定性规则引擎生成，每条都能落地</h3>
+      <p><strong>为什么：</strong>泛泛的“多练练”没有价值。处方按优先级读取指标与角度诊断，直接给出参数补丁或动作习惯，支持一键采纳；互斥与去重保证不会同轮建议“提速”又建议“求稳”。</p>
+    </div>
+    <div class="card">
+      <h3>10 · 指针锁定优先，但不把玩家锁在门外</h3>
+      <p><strong>为什么：</strong>桌面端需要真正的 FPS 视角控制；但受限浏览器、iframe、无头环境与手机不支持锁定。于是提供兼容模式（右键拖动 + 左键）与触控模式（拖动 + 开火键），让核心训练在任何环境都可完成。</p>
+    </div>
+  </div>
+
+  <aside class="callout" data-variant="warning">
+    <p><strong>主动放弃的路线：</strong>纯 Canvas 2D 伪 3D 实现快，却没有真实的视角转动与空间纵深；CDN 加载 Three.js 省体积，却违背离线可用与稳定；暗底霓虹视觉安全，却高度同质化，无法传达“仪器与试射场”的差异。放弃它们，是为了让最终产品在体验和可靠性上都更彻底。</p>
+  </aside>
+
+  <h2 class="heading">3.1 五套预设：把“练什么”编码进参数</h2>
+  <div class="table-wrap">
+    <div class="table-caption">表 1 · 五套训练预设与难度梯度</div>
+    <table class="table" data-caption="表 1 · 五套训练预设与难度梯度">
+      <colgroup><col style="width:12%"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col style="width:16%"><col style="width:15%"><col style="width:31%"></colgroup>
+      <thead><tr><th>预设</th><th>时长</th><th>出现间隔</th><th>目标角径</th><th>水平 / 俯仰张角</th><th>存续 / 漂移</th><th>训练目标</th></tr></thead>
+      <tbody>
+        <tr><td><strong>基础校准</strong></td><td>45s</td><td>0.85s</td><td>1.9°</td><td>±26° / ±12°</td><td>4.5s / 静止</td><td>熟悉锁定、转向与击发，先建立稳定命中</td></tr>
+        <tr><td><strong>反应冲刺</strong></td><td>30s</td><td>0.25s</td><td>1.7°</td><td>±22° / ±10°</td><td>2.0s / 静止</td><td>短间隔快出靶，压缩看见到击发的时间</td></tr>
+        <tr><td><strong>甩枪视野</strong></td><td>45s</td><td>0.75s</td><td>1.5°</td><td>±65° / ±24°</td><td>3.5s / 静止</td><td>大角度转体、定位与大幅甩枪</td></tr>
+        <tr><td><strong>综合实战</strong></td><td>60s</td><td>0.55s</td><td>1.5°</td><td>±44° / ±20°</td><td>2.8s / ±4°</td><td>角度、节奏与漂移的综合考验</td></tr>
+        <tr><td><strong>极限压力</strong></td><td>45s</td><td>0.30s</td><td>1.2°</td><td>±68° / ±26°</td><td>2.0s / ±8°</td><td>小目标、快节奏、移动靶，逼近上限</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="paragraph">默认选中“综合实战”而不是更难或更简单的预设：它覆盖角度、节奏和漂移三项基本能力，第一次打开就能体验完整维度；想热身的玩家可以向左上滑到“基础校准”，想冲分的玩家可以切到“极限压力”。修改任意参数后立即标记为“自定义训练”，并保留滑块数值和自定义配置。</p>
+
+  <!-- ===== 04 评分与处方 ===== -->
+  <div class="sec-tag">04 · SCORING &amp; PRESCRIPTION</div>
+  <h1 class="heading" id="s4">评分与处方：把“感觉”变成可解释的数字</h1>
+  <p class="paragraph">一套射击训练工具最容易失败的地方，不是画面不够炫，而是反馈不可信：分数不理解、对比不公平、建议像套话。为此，<strong>所有计算都集中在 <code>src/analysis.js</code> 的纯函数里</strong>，界面只负责展示；同样的输入永远得到同样的输出，Node 里可以直接断言。</p>
+
+  <h2 class="heading">4.1 一轮训练如何被量化</h2>
+  <div class="table-wrap">
+    <div class="table-caption">表 2 · 综合评分的四个因子</div>
+    <table class="table" data-caption="表 2 · 综合评分的四个因子">
+      <colgroup><col style="width:12%"><col style="width:42%"><col style="width:9%"><col style="width:37%"></colgroup>
+      <thead><tr><th>因子</th><th>计算口径</th><th>权重</th><th>为什么这样设计</th></tr></thead>
+      <tbody>
+        <tr><td><strong>准确率</strong></td><td>命中靶数 ÷ 总射击数 × 100，包含空枪与未中弹</td><td>35%</td><td>惩罚乱点、空枪与无效修正，守住“每发算数”</td></tr>
+        <tr><td><strong>反应</strong></td><td>clamp((1600 − 平均命中耗时 ms) ÷ 1200, 0, 1) × 100</td><td>35%</td><td>0.4s 记满分、1.6s 记 0 分，线性且易解释</td></tr>
+        <tr><td><strong>首发精度</strong></td><td>首发命中的靶数 ÷ 已完成靶数 × 100</td><td>15%</td><td>衡量定位与击发纪律，修正命中会拉低这一项</td></tr>
+        <tr><td><strong>稳定性</strong></td><td>(1 − 命中耗时变异系数) × 100，至少 2 个命中才计</td><td>15%</td><td>奖励节奏一致；只命中 1 个时保守取 65 分</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="paragraph">综合评分为四个分项的加权和，四舍五入到整数。评级阈值是：<strong>S ≥ 90，A ≥ 80，B ≥ 68，C ≥ 54，D &lt; 54</strong>。一个容易被忽略但重要的边界是<strong>资格门槛</strong>：只有完成至少 5 个靶、命中至少 1 个、有效时长至少 5 秒的轮次才算“完整轮次”；否则显示“待定”评级和“参考分”，不计入个人最佳、同参数最佳与大厅的最近评分。</p>
+
+  <aside class="callout" data-variant="warning">
+    <p><strong>为什么不把难度乘进分数：</strong>把参数难度做成系数会制造一个看似科学、实则主观的“公平分”。本工具选择把口径说清楚：每个参数组合有自己的同参数最佳，跨参数时只显示上轮差值并明确标注“参数不同，仅供参考”；难度提升交给处方引擎来做。</p>
+  </aside>
+
+  <h2 class="heading">4.2 处方引擎：从数据到下一步</h2>
+  <p class="paragraph">每条建议都必须回答两个问题：<strong>数据上发生了什么？下一轮具体改什么？</strong> 规则引擎按优先级依次尝试，最多保留三条；若某个补丁已经出现过，则按补丁签名去重。每个处方要么带一组参数补丁（例如“角径缩小 0.2°”），要么是明确的动作习惯（例如“击发后把准星带回屏幕中心”），两者都可以一键开始下一轮。</p>
+  <div class="table-wrap">
+    <div class="table-caption">表 3 · 处方规则的优先级与动作（简述，完整实现见 src/analysis.js）</div>
+    <table class="table" data-caption="表 3 · 处方规则的优先级与动作（简述，完整实现见 src/analysis.js）">
+      <colgroup><col style="width:10%"><col style="width:32%"><col style="width:34%"><col style="width:24%"></colgroup>
+      <thead><tr><th>优先级</th><th>触发条件（简述）</th><th>处方动作</th><th>设计目的</th></tr></thead>
+      <tbody>
+        <tr><td><strong>01 样本打底</strong></td><td>完成 &lt; 4 靶，或命中 0 个</td><td>间隔 +0.25s、角径 +0.3°、缩小水平张角</td><td>先让成绩有统计意义</td></tr>
+        <tr><td><strong>02 准确 / 首发</strong></td><td>命中率 &lt; 74%，或首发 &lt; 78% 且漏靶率低</td><td>放慢间隔、放大目标或增加 0.15s 间隔</td><td>先收拢失误，再谈速度</td></tr>
+        <tr><td><strong>03 漏靶</strong></td><td>存在漏靶且准确率达标</td><td>延长存续一档；不限时则收窄张角</td><td>先做到“出现即处理”</td></tr>
+        <tr><td><strong>04 反应</strong></td><td>均速偏慢但准确与首发达标</td><td>缩小张角或把出现间隔 −0.15s</td><td>压缩找靶与出手时间</td></tr>
+        <tr><td><strong>05 角度</strong></td><td>慢区差距、左右或上下不对称达标</td><td>加大对应张角、加入 3° 漂移等</td><td>针对弱侧补短板</td></tr>
+        <tr><td><strong>06 稳定 / 进阶</strong></td><td>节奏波动大，或准确与速度都强</td><td>求稳则间隔 +0.15s；进阶则缩角径等</td><td>先稳后快，强者加难</td></tr>
+        <tr><td><strong>07 补位</strong></td><td>不足三条时</td><td>击发纪律、回中、读雷达、同参数分组</td><td>保证每条建议都可执行</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="paragraph">规则里的互斥处理是设计重点：反应类规则一旦建议“缩短间隔”，稳定性规则就不会再建议“拉长间隔”；首发规则只在漏靶率不超过 10% 时生效，否则让位给漏靶处方；如果慢区诊断已经给出张角补丁，侧向不对称规则不会重复给同一方向的补丁。这样做的目的，是让页面上的三条处方可以同时被采纳，而不会互相抵消。</p>
+
+  <h2 class="heading">4.3 对比口径与数据边界</h2>
+  <ul class="list">
+    <li><strong>较上轮：</strong>基准始终是最近一轮，即使参数不同；参数不同时在对比说明里写“仅供参考”。</li>
+    <li><strong>同参数最佳：</strong>只比较难度指纹完全相同的完整轮次；没有历史时显示“首轮”或“暂无”。</li>
+    <li><strong>历史最佳与个人最佳：</strong>取全部完整轮次的最高分；只有严格更高才显示 NEW BEST，持平不算破纪录。</li>
+    <li><strong>大厅统计：</strong>“已完成训练”统计全部保存轮次；“历史最佳”和“最近评分”只看完整轮次，避免热身轮刷出虚高数字。</li>
+    <li><strong>热区口径：</strong>颜色与“慢区”标记只在样本 ≥ 2 靶的扇区之间比较；单靶扇区用中性底色，避免 1 个偶然值主导整张图。</li>
+  </ul>
+
+  <!-- ===== 05 工程架构 ===== -->
+  <div class="sec-tag">05 · ARCHITECTURE &amp; FILES</div>
+  <h1 class="heading" id="s5">工程架构与文件地图</h1>
+  <p class="paragraph">代码按“纯逻辑在内、表现层在外”的方式拆分。数据流很短：<code>main.js</code> 持有唯一一份会话状态；<code>scene.js</code> 负责把它画出来；结束时把会话交给 <code>analysis.js</code> 得到分析，再写入 <code>storage.js</code> 并生成复盘。下表也是阅读源码的推荐顺序。</p>
+  <div class="table-wrap">
+    <div class="table-caption">表 4 · 文件地图与职责边界</div>
+    <table class="table" data-caption="表 4 · 文件地图与职责边界">
+      <colgroup><col style="width:13%"><col style="width:24%"><col style="width:39%"><col style="width:24%"></colgroup>
+      <thead><tr><th>层</th><th>文件</th><th>职责</th><th>关键设计</th></tr></thead>
+      <tbody>
+        <tr><td>入口与样式</td><td><code>index.html</code>、<code>styles.css</code></td><td>语义化 DOM、全部界面样式、响应式、纸本复盘、动画与打印规则</td><td>零外部依赖；<code>dist/app.js</code> 为唯一脚本</td></tr>
+        <tr><td>配置</td><td><code>src/config.js</code></td><td>五套预设、参数范围与量化、配置指纹、预设匹配</td><td>难度字段与个人偏好分离</td></tr>
+        <tr><td>分析与处方</td><td><code>src/analysis.js</code></td><td>指标、评分、评级、热区、方位诊断、对比、处方规则引擎</td><td>纯函数，无 DOM 依赖，可 Node 直测</td></tr>
+        <tr><td>存档</td><td><code>src/storage.js</code></td><td>历史记录（最多 40 轮）、偏好读写、损坏数据降级</td><td>只读本机 localStorage，不上传</td></tr>
+        <tr><td>3D 场景</td><td><code>src/scene.js</code>、<code>src/ranges.js</code></td><td>场景控制器；室内混凝土靶场与城镇街区两套程序化场景（贴图、灯光、建筑、道具）；枪模、特效与自适应画质</td><td>静态环境用 InstancedMesh；灯组整组显隐；全部贴图程序化</td></tr>
+        <tr><td>靶标规则</td><td><code>src/targets.js</code></td><td>人形轮廓点集、点内命中、头 / 躯干 / 肢体分区、正负俯角摆放</td><td>零依赖纯函数，可在 Node 直测</td></tr>
+        <tr><td>控制器</td><td><code>src/main.js</code></td><td>状态机、输入、出靶、计时、HUD、暂停、复盘、调试 API</td><td>唯一写业务状态的地方</td></tr>
+        <tr><td>小工具</td><td><code>radar.js</code>、<code>charts.js</code>、<code>audio.js</code></td><td>Canvas 视轴雷达、SVG 复盘图表、WebAudio 实时合成音效</td><td>互不依赖业务状态，便于单测与替换</td></tr>
+        <tr><td>构建与服务</td><td><code>server.mjs</code>、<code>tools/build.mjs</code>、<code>dist/app.js</code></td><td>本地静态服务器、esbuild 打包、已提交的离线产物</td><td>产物已生成，运行无需安装依赖</td></tr>
+        <tr><td>测试与预览</td><td><code>tests/</code>、<code>shots/</code></td><td>33 项单元、84 项端到端、8 项指针锁定测试脚本；视觉脚本与 16 张两套场景截图</td><td>调试开关只服务自动化，不进入正常流程</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="paragraph">状态机只有六个阶段：<code>lobby → arming → countdown → running ↔ paused → result</code>。指针锁定、兼容模式、触控三种输入共用同一套阶段与计时；<code>simT</code> 只在 <code>running</code> 时累加，所以暂停、倒计时、指针锁定等待都不会偷走反应时间。结束时如果还有未处理的在途靶，它会被丢弃而不计入靶数与首发分母，但已经打出的空枪与未中弹仍留在总射击数里，保证准确率不被稀释。</p>
+  <p class="paragraph">场景属于环境偏好：<code>environment</code> 不进入难度指纹，大厅里切换室内 / 城镇不会改变预设识别与同参数比较，也不清空历史成绩；室内与城镇的同一组参数成绩可以直接比较。每个场景自带一组灯光并整组显隐，未激活场景不参与绘制。</p>
+
+  <!-- ===== 06 迭代实录 ===== -->
+  <div class="sec-tag">06 · ITERATION LOG</div>
+  <h1 class="heading" id="s6">迭代实录：问题、根因与修复</h1>
+  <p class="paragraph">这一章是整份文档里最值得先读的部分。很多问题不是“写错一行代码”，而是口径没有统一、状态没有清场、测试假设不成立。下面两张表把真实发生过的典型问题压缩成“现象、根因、修复、经验”四列；它们几乎都对应着一次真实的失败截图或一次失败的断言。</p>
+
+  <h2 class="heading">6.1 体验与逻辑类问题</h2>
+  <div class="table-wrap">
+    <div class="table-caption">表 5 · 体验与逻辑类问题的根因与修复</div>
+    <table class="table" data-caption="表 5 · 体验与逻辑类问题的根因与修复">
+      <colgroup><col style="width:24%"><col style="width:26%"><col style="width:31%"><col style="width:19%"></colgroup>
+      <thead><tr><th>现象</th><th>根因</th><th>修复</th><th>得到的经验</th></tr></thead>
+      <tbody>
+        <tr><td>首屏默认显示“自定义训练”</td><td>默认配置与任一预设都不一致</td><td>默认值对齐“综合实战”，补默认一致性测试</td><td>默认值也是产品设计</td></tr>
+        <tr><td>第二轮分数差值出现 NaN</td><td>对比函数把 metrics 当成含 score 的对象</td><td>显式传入 curScore，三处比较统一调用</td><td>接口参数命名要防误用</td></tr>
+        <tr><td>“稳定性”处方从未出现</td><td>reactionSamples 存的是数组却按数量比较</td><td>拆为 reactions 与 reactionSampleCount 两个字段</td><td>字段名要表达类型</td></tr>
+        <tr><td>漏靶时仍先建议“首发别急”</td><td>首发规则把漏靶算入分母并抢先触发</td><td>漏靶率高于 10% 时让位给存续处方</td><td>规则之间要有优先级</td></tr>
+        <tr><td>同轮建议既“提速”又“求稳”</td><td>反应规则与稳定性规则各自为政</td><td>用 delayAdvice 标记方向，并按补丁签名去重</td><td>建议引擎需要冲突消解</td></tr>
+        <tr><td>进入训练后大厅演示靶仍在</td><td>enterPlay 只设了标志，没有刷新可见性</td><td>切换模式时遍历隐藏全部 idle 靶</td><td>状态切换必须清场</td></tr>
+        <tr><td>提前结束显示 S 级 95 分</td><td>小样本仍套用正常评级与最佳逻辑</td><td>改为待定评级、参考分、不计排名</td><td>分数需要资格门槛</td></tr>
+        <tr><td>热区单靶格比“慢区”颜色更深</td><td>配色包含 1 靶扇区，慢区只评 ≥2 靶</td><td>颜色与慢区都只在 ≥2 靶的扇区之间比较</td><td>图例必须与图形同源</td></tr>
+        <tr><td>手机复盘底部出现大片空白</td><td>flex:1 1 280px 在纵向容器里变成高度</td><td>移动端页脚改 flex:0 0 auto</td><td>flex-basis 在列方向是高度</td></tr>
+        <tr><td>手机竖屏枪模只剩一截枪口</td><td>窄画幅水平视锥过窄，固定位置越界</td><td>窄画幅下枪模左移、缩小并调整朝向</td><td>3D 视模要按画幅适配</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="heading">6.2 输入、环境与测试类问题</h2>
+  <div class="table-wrap">
+    <div class="table-caption">表 6 · 输入、环境与测试类问题的根因与修复</div>
+    <table class="table" data-caption="表 6 · 输入、环境与测试类问题的根因与修复">
+      <colgroup><col style="width:24%"><col style="width:26%"><col style="width:31%"><col style="width:19%"></colgroup>
+      <thead><tr><th>现象</th><th>根因</th><th>修复</th><th>得到的经验</th></tr></thead>
+      <tbody>
+        <tr><td>无头 Chrome 无法锁定鼠标</td><td>无头环境触发 WrongDocumentError</td><td>自动降级兼容模式；另写有头指针锁定测试</td><td>核心交互双层验证</td></tr>
+        <tr><td>软件渲染下倒计时数字消失</td><td>动画从 opacity 0 起步，主线程又饥饿</td><td>动画只做缩放，文字基础状态始终可读</td><td>动画不能承载可读性</td></tr>
+        <tr><td>低帧率时训练计时像慢动作</td><td>游戏时间也被 dt 上限 0.05s 截断</td><td>计时改用 rawDt（上限 0.25s），仅动效限幅</td><td>游戏时间不等于动画时间</td></tr>
+        <tr><td>预设角径 1.45° 被量化成 1.4/1.5°</td><td>预设值与滑杆 0.1° 步进不一致</td><td>预设改用 0.1° 网格内的数值</td><td>控件与数据同粒度</td></tr>
+        <tr><td>冷却类断言偶发失败</td><td>测试按真实毫秒等待，模拟时间未走够</td><td>等待 simT 推进 ≥0.12s，不再固定 sleep</td><td>等状态，不要等时间</td></tr>
+        <tr><td>复盘截图里的 HUD 数字半更新</td><td>软件渲染单帧过慢，截图跨越多帧</td><td>视觉脚本把 timeScale 设为 0 定格模拟</td><td>截图时钟也要可控</td></tr>
+        <tr><td>CDP 合成鼠标在锁定下坐标异常</td><td>工具合成的 movement 轴不与像素 1:1</td><td>真实移动只验有变化，用标准事件验映射</td><td>区分工具限制与缺陷</td></tr>
+        <tr><td>刷新后偏好被测试脚本清空</td><td>初始化脚本每次加载都清 localStorage</td><td>用 sessionStorage 标记只清一次</td><td>测试夹具也要状态机</td></tr>
+        <tr><td>软件 GL 下模拟 30 秒要等 20 秒以上</td><td>2048 阴影与高 DPR 在 SwiftShader 太慢</td><td>增加仅调试可用的低画质开关</td><td>可测性需要性能开关</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="callout" data-variant="quote">
+    <p><strong>一次典型连锁排查：</strong>“稳定性处方从不出现”看起来像处方规则写错了，实际追下去是字段命名把数组当成数量；修好之后又暴露出“提速与求稳冲突”，于是补上方向标记与去重。这个过程说明：先让纯逻辑测试覆盖到规则分支，再谈界面文案，否则调样式只是在掩盖错误。</p>
+  </aside>
+
+  <h2 class="heading">6.3 v1.1 场景重构与性能优化的关键修复</h2>
+  <div class="table-wrap">
+    <div class="table-caption">表 9 · v1.1 场景重构与性能优化的关键修复</div>
+    <table class="table" data-caption="表 9 · v1.1 场景重构与性能优化的关键修复">
+      <colgroup><col style="width:24%"><col style="width:25%"><col style="width:32%"><col style="width:19%"></colgroup>
+      <thead><tr><th>现象</th><th>根因</th><th>修复</th><th>得到的经验</th></tr></thead>
+      <tbody>
+        <tr><td>暮色天空的太阳光晕刺眼</td><td>着色器叠加了高亮太阳与暖色光斑</td><td>删除太阳；室内用顶光，城镇用阴天散射天空</td><td>刺眼高光不是氛围</td></tr>
+        <tr><td>球靶不直观，圆盘判定与轮廓脱节</td><td>球形只靠光核表达中心</td><td>改人形轮廓 + 同一多边形点内判定（外扩 10%）</td><td>看到什么就按什么判</td></tr>
+        <tr><td>负俯角靶沉到地板下（旧版已潜伏）</td><td>目标沿球面下降，世界 y 变成负数</td><td>俯角 &lt; 0 时拉近距离并保持角径，脚底 ≥ 0.22m</td><td>视觉位置要服从房间约束</td></tr>
+        <tr><td>人形高仰角靶可能顶到天花板</td><td>旧版室内净高 7.8m，低于 ±28° 靶高</td><td>净高加到 11.4m，并按最大角径校验顶部</td><td>参数上限决定包围盒</td></tr>
+        <tr><td>透明模糊面板与大量绘制调用拖慢帧率</td><td>多处 backdrop-filter；枪模 50+ 网格逐个画</td><td>移除模糊；枪模合并为 7 网格；实例化；1024 PCF</td><td>先减 GPU 工作量</td></tr>
+        <tr><td>空闲大厅与复盘背景仍在满帧渲染</td><td>雷达每帧重绘，场景不分状态都 60fps</td><td>雷达限 30fps；场景 30 / 20 / 15fps 节流；自适应画质</td><td>不是所有东西都要 60Hz</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 07 验证 ===== -->
+  <div class="sec-tag">07 · VERIFICATION</div>
+  <h1 class="heading" id="s7">验证：怎样证明“能用”，而不是“看起来能用”</h1>
+  <p class="paragraph">验证分四层，越往后越接近真实用户环境。纯逻辑用 Node 直接断言；界面与流程用无头浏览器；真正的指针锁定必须有头 Chrome；视觉截图则作为人工可查的最终证据。所有层次都不依赖人工点击来发现回归。</p>
+  <div class="table-wrap">
+    <div class="table-caption">表 7 · 四层验证与结果</div>
+    <table class="table" data-caption="表 7 · 四层验证与结果">
+      <colgroup><col style="width:15%"><col style="width:20%"><col style="width:13%"><col style="width:52%"></colgroup>
+      <thead><tr><th>验证层</th><th>工具</th><th>结果</th><th>证明了什么</th></tr></thead>
+      <tbody>
+        <tr><td><strong>单元测试</strong></td><td>Node 内置断言</td><td>33 / 33</td><td>参数与场景字段、人形轮廓命中、靶标摆放、评分、热区、处方、对比与存档降级</td></tr>
+        <tr><td><strong>端到端</strong></td><td>Playwright 无头 Chromium</td><td>84 / 84</td><td>离线启动、大厅与场景切换、兼容输入、人形分区、完整复盘、处方采纳、移动端</td></tr>
+        <tr><td><strong>指针锁定</strong></td><td>Playwright 有头 Chrome</td><td>8 / 8</td><td>真实指针锁定、鼠标映射、左键击发、失锁暂停、点击继续重新锁定</td></tr>
+        <tr><td><strong>视觉截图</strong></td><td><code>tests/visual.mjs</code></td><td>16 张 / 0 错误</td><td>室内 / 城镇两套场景的大厅、训练、暂停、倒计时、复盘与移动端画面</td></tr>
+        <tr class="total-row"><td><strong>合计</strong></td><td>Node + Playwright</td><td>125 / 125</td><td>全部自动化检查通过；控制台错误与非预期页面错误为 0</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="paragraph">端到端脚本分七段：A 启动与离线运行、场景按钮与渲染调用预算；B 大厅预设、滑杆、场景切换、声音、键盘方向键与偏好持久化；C 原生起局（无头环境自动进入兼容模式）、真实左键、右键拖动、ESC 暂停与时间冻结、暂停中结束生成热身复盘；D 命中边界、冷却、修正命中、空枪、屏外箭头、雷达与 HUD；D2 人形靶的躯干 / 头部 / 腿部 / 两腿空隙命中分区；E 完整训练两轮、上轮对比、个人最佳、点击处方卡开新一轮、返回大厅统计与刷新后存档；F 移动端触控流程与无横向溢出。</p>
+
+  <aside class="callout" data-variant="tip">
+    <p><strong>只服务验证的开关：</strong>① <code>forceLocked</code> 让无头测试跳过真实指针锁定，但仍走完整 HUD 与状态机；② <code>fastCountdown</code> 缩短倒计时；③ <code>lowFx</code> 关闭阴影并把 DPR 降到 0.7，让软件渲染的测试跑得动。另有 <code>setAdaptive</code>、<code>setNoAutoSpawn</code>、<code>forceSpawn</code>、<code>setTimeScale(0)</code> 与 <code>getPerf()</code>，用于构造确定性边界、定格截图与读取 draw calls / 三角形 / 当前分辨率。它们都只通过 <code>window.__SIGHTLINE__.debug</code> 与 <code>getPerf</code> 暴露，正常体验完全不受影响。</p>
+  </aside>
+
+  <aside class="callout" data-variant="quote">
+    <p><strong>本机性能对照（1440×900，全特效，同机一次测量，不代表所有设备）：</strong>SwiftShader 软件渲染下，大厅 9.29 → 28.8 fps，室内训练 7.55 → 11.6 fps，自适应画质收敛后室内训练约 22 fps；M2 Pro 有头 Chrome 在 DPR 2（画布上限 1.5）下，大厅 120.4 fps、室内训练 100.9 fps、城镇训练 120.2 fps。绘制调用：大厅室内约 56 次，室内训练约 39 次，城镇训练约 75–83 次。</p>
+  </aside>
+
+  <div class="divider"><span class="line"></span><span class="diamond"></span><span class="line"></span></div>
+
+  <!-- ===== 08 经验 ===== -->
+  <div class="sec-tag">08 · LESSONS LEARNED</div>
+  <h1 class="heading" id="s8">经验沉淀：十条可复用的做法</h1>
+  <p class="paragraph">下面十条不只适用于这个项目，也可以直接迁移到其他“有评分、有反馈、需要演示”的小型交互工具。</p>
+  <div class="doc-section">
+    <ol class="list">
+      <li><strong>先定义“可验证的完成”，再打开编辑器。</strong>把“最强能力”改写成可检查的条件：离线能开、命中可解释、复盘有数据、结论能一键执行。完成标准清楚，后面的取舍才有依据。</li>
+      <li><strong>默认值、预设、控件必须来自同一套量化规则。</strong>预设值落在滑杆步进上，默认值匹配某个真实预设，改变任一参数就立刻显示“自定义”。否则用户看到的是自相矛盾的界面。</li>
+      <li><strong>把评分与处方写成纯函数。</strong>界面只负责收集输入和呈现结果，计算交给可单独运行、可断言、可复现的模块；这比“在页面里边算边改 DOM”可靠一个数量级。</li>
+      <li><strong>好建议必须互斥、有优先级、可落地。</strong>每条处方要么是一个明确的参数补丁，要么是一个具体动作；不要让两条建议互相抵消，也不要给“多练习”这类无法执行的结论。</li>
+      <li><strong>核心交互同时设计标准路径与降级路径。</strong>把降级当作正式体验：兼容模式有独立提示、专门 HUD 文案和真实测试，而不是出错后的一句道歉。</li>
+      <li><strong>分开游戏时间与动画时间。</strong>计时、出靶、冷却、存续只认模拟时钟；后坐力、粒子、武器摆动才用被限幅的帧时间。这样低帧率不会把 30 秒训练拉成 40 秒。</li>
+      <li><strong>测试等待状态，截图固定时钟。</strong>用 <code>waitForFunction</code> 等模拟时间或阶段变化，不用固定 sleep；要截到 HUD 一致的画面，就把 <code>timeScale</code> 设为 0 再截图。</li>
+      <li><strong>把可测性与画质解耦。</strong>低画质、快速倒计时、确定性出靶只出现在调试 API 里；它们让软件渲染环境也能跑完整套回归，同时不改变正式入口。</li>
+      <li><strong>视觉做减法，主题做加法；但使用者的感受优先。</strong>不靠堆图标、霓虹或动效制造“高级感”，而是让字体、色彩、结构服务一个清晰主题。v1.0 的暮色场景是主动选择，v1.1 根据“刺眼、不好看”的真实反馈整体换成室内混凝土与阴天城镇——不为原设计辩护，个人表达让位于使用者的舒适与目标。</li>
+      <li><strong>数据口径比分数更重要。</strong>资格门槛、参数可比性、单靶告警、热区最小样本量都要写明；宁可分数朴素一点，也不要用虚高的 S 级透支信任。</li>
+    </ol>
+  </div>
+  <aside class="callout" data-variant="tip">
+    <p><strong>修复纪律：</strong>问题先合并成一张清单再批量修，修完跑全量回归；每轮只接受真正的新问题。临时脚本、依赖与日志都放在 <code>.temp/</code>，交付前清理，不污染工作区与用户环境。</p>
+  </aside>
+
+  <!-- ===== 09 局限 ===== -->
+  <div class="sec-tag">09 · LIMITS &amp; NEXT</div>
+  <h1 class="heading" id="s9">已知局限与下一步</h1>
+  <p class="paragraph">完整交付不等于没有边界。下面这些限制一部分是刻意取舍，一部分是下一步可以继续推进的方向；写清楚它们，比假装工具已经完美更有用。</p>
+  <div class="table-wrap">
+    <div class="table-caption">表 8 · 当前边界与可演进的下一步</div>
+    <table class="table" data-caption="表 8 · 当前边界与可演进的下一步">
+      <colgroup><col style="width:14%"><col style="width:48%"><col style="width:38%"></colgroup>
+      <thead><tr><th>方面</th><th>当前边界</th><th>下一步可选</th></tr></thead>
+      <tbody>
+        <tr><td><strong>数据同步</strong></td><td>只存当前浏览器 localStorage，最多 40 轮，不跨设备</td><td>增加 JSON 导出 / 导入，或可选的多设备同步</td></tr>
+        <tr><td><strong>难度可比性</strong></td><td>分数不按参数难度归一，跨预设只作参考</td><td>引入难度系数、分段排行或同参数周榜</td></tr>
+        <tr><td><strong>3D 资产</strong></td><td>两套场景、人形靶与枪模由几何体和程序贴图构成，偏低多边形风格</td><td>用 glTF 替换或补充关键资产，同时守住包体与离线限制</td></tr>
+        <tr><td><strong>性能自适应</strong></td><td>低端设备会自动降分辨率直至关闭靶标阴影，画面变软</td><td>开放画质档位，允许锁定分辨率或手动关闭阴影</td></tr>
+        <tr><td><strong>触屏体验</strong></td><td>竖屏枪模仍占较大画面，复盘图表需横向滑动</td><td>做竖屏简化布局与移动端专用复盘视图</td></tr>
+        <tr><td><strong>复盘导出</strong></td><td>复盘只在页面内查看与滚动</td><td>一键导出 PDF、图片或 Markdown 训练日志</td></tr>
+        <tr><td><strong>可访问性</strong></td><td>核心流程依赖视觉瞄准与鼠标 / 触控</td><td>增加高对比模式、键盘转向、读屏摘要</td></tr>
+        <tr><td><strong>音频与性能</strong></td><td>WebAudio 需首次手势解锁；低端设备画质可能下降</td><td>增加画质档位、音量滑杆与静音记忆</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <aside class="callout" data-variant="quote">
+    <p><strong>如果只做下一件事：</strong>优先做复盘导出与历史回看。把每一轮变成可保存、可回访的训练记录，工具才从“一次性练习页”变成能长期使用的训练伙伴。</p>
+  </aside>
+
+  <!-- ===== 10 附录 ===== -->
+  <div class="sec-tag">10 · APPENDIX</div>
+  <h1 class="heading" id="s10">附录：运行、修改与验证</h1>
+  <p class="paragraph">交付目录为工作区下的 <code>sightline-3d/</code>。最简单的运行方式是双击 <code>index.html</code>；需要本地地址时使用 <code>npm start</code>。</p>
+  <pre class="code" data-lang="bash"><code># 运行（任选其一）
+open sightline-3d/index.html          # 双击亦可，离线可用
+cd sightline-3d &amp;&amp; npm start          # http://127.0.0.1:8795
+
+# 验证
+cd sightline-3d
+npm test                              # 33 项单元 + 84 项端到端
+npm run test:pointerlock              # 8 项真实指针锁定（需有头 Chrome）
+npm run test:visual                   # 重新生成 16 张截图到 shots/
+
+# 重新打包（需要 esbuild）
+npm run build</code></pre>
+  <div class="card-grid" data-cols="3" data-layout="row">
+    <div class="card">
+      <h3>想改玩法或场景</h3>
+      <p><code>src/config.js</code> 调预设与范围；<code>src/main.js</code> 管状态机与输入；<code>src/targets.js</code> 与人形命中、摆放有关；<code>src/ranges.js</code> 是室内 / 城镇两套场景。改完先跑单元测试与端到端。</p>
+    </div>
+    <div class="card">
+      <h3>想改评分或处方</h3>
+      <p>只动 <code>src/analysis.js</code> 与 <code>tests/analysis.test.mjs</code>：评分权重、规则阈值、补丁动作都在这里；界面无需跟着改。</p>
+    </div>
+    <div class="card">
+      <h3>想改视觉或报告</h3>
+      <p>灯光、枪模、特效与自适应画质在 <code>src/scene.js</code>；界面在 <code>styles.css</code>；复盘 HTML 在 <code>main.js</code> 的 <code>buildAarHtml</code>；图表与雷达各有独立文件。</p>
+    </div>
+  </div>
+
+  <!-- ===== 尾页 ===== -->
+  <section class="title end_page">
+    <span class="eyebrow">EPILOGUE · AFTER DELIVERY</span>
+    <h1>把“做完”到“可验证”的距离也压到最短</h1>
+    <div class="accent-line"></div>
+    <p>视准练的是从看见到命中；这次工程复盘练的是从想法到证据。工具在 <code>sightline-3d/index.html</code>，过程与依据留在本文档。下一次迭代，从真实训练数据出发。</p>
+  </section>
+
+</body>
+</html>

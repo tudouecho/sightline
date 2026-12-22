@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07161b">
+  <meta name="description" content="视准 SIGHTLINE — 3D FPS 反应射击训练场：自定义出靶延迟与方位，左键击发，每轮生成准确率、反应、效率复盘与提升处方。">
+  <title>视准 SIGHTLINE · 3D FPS 反应射击训练场</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%2307161b'/%3E%3Ccircle cx='20' cy='20' r='11' fill='none' stroke='%23f2ecdf' stroke-width='2'/%3E%3Cpath d='M20 4v7M20 29v7M4 20h7M29 20h7' stroke='%23f2ecdf' stroke-width='2'/%3E%3Ccircle cx='20' cy='20' r='3.6' fill='%23ff5c36'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="mode-lobby">
+  <div id="app" class="app">
+    <canvas id="stage" aria-label="3D 暮色试射场"></canvas>
+    <div class="scene-vignette" aria-hidden="true"></div>
+    <div class="scene-grain" aria-hidden="true"></div>
+
+    <div id="webgl-fallback" class="webgl-fallback" hidden>
+      <div class="fallback-card">
+        <div class="eyebrow">WEBGL UNAVAILABLE</div>
+        <h2>3D 场景没有启动</h2>
+        <p>当前浏览器没有可用的 WebGL2 渲染能力。请换用新版 Chrome、Edge、Firefox 或 Safari，并在设置中开启硬件加速后重试。</p>
+      </div>
+    </div>
+
+    <!-- ═══════════════ 大厅 ═══════════════ -->
+    <main id="lobby" class="lobby" aria-label="训练大厅">
+      <header class="lobby-top">
+        <div class="brand" aria-label="视准 SIGHTLINE">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="12.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M20 2v8M20 30v8M2 20h8M30 20h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="3.4" fill="#FF5C36"/>
+          </svg>
+          <span class="brand-cn">视准</span>
+          <span class="brand-divider"></span>
+          <span class="brand-en">SIGHTLINE</span>
+        </div>
+        <div class="lobby-top-right">
+          <span class="local-chip"><i></i>本地离线运行 · 存档仅存于此浏览器</span>
+          <button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="切换音效">
+            <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16 9.5c1.2 1.3 1.2 3.7 0 5M18.6 7c2.6 2.8 2.6 7.2 0 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m16.5 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span id="sound-label">声音 开</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="lobby-grid">
+        <section class="lobby-hero" aria-labelledby="hero-title">
+          <div class="eyebrow"><span>3D REFLEX &amp; AIM RANGE</span><i></i><span>EST. 2026</span></div>
+          <h1 id="hero-title">看见。转向。<br><em>击发。</em></h1>
+          <p class="hero-lede">把「看见」到「命中」之间的时间，压到最短。靶标会按你设定的延迟与方位出现——转动视角，用左键完成每一次击发；每轮结束，得到一份关于准确、反应与效率的复盘。</p>
+
+          <div class="hero-stats" aria-label="训练记录概览">
+            <div><small>已完成训练</small><b><span id="stat-count">0</span><i>轮</i></b></div>
+            <div><small>历史最佳</small><b><span id="stat-best">—</span><i>分</i></b></div>
+            <div><small>最近评分</small><b><span id="stat-last">—</span><i>分</i></b></div>
+          </div>
+
+          <div class="hero-guide" aria-label="操作说明">
+            <div class="guide-step">
+              <span class="guide-icon"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="7" y="3.5" width="14" height="21" rx="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 3.5v8M7 11h14" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 7v3" stroke="#FF5C36" stroke-width="2" stroke-linecap="round"/></svg></span>
+              <div><small>01 · 锁定</small><b>点击开始，鼠标接管视角</b></div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-icon"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 2v5M14 21v5M2 14h5M21 14h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14" cy="14" r="2" fill="#FF5C36"/></svg></span>
+              <div><small>02 · 转向</small><b>把准星甩到靶标亮色核心</b></div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-icon"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M9 4.5h10a3 3 0 0 1 3 3v7l-4.2 8.5H14l-2.3-11.5c-.2-1-.9-1.6-1.8-2L6 8.2c1.4-.9 2.2-2.3 3-3.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M11.8 9.5v5" stroke="#FF5C36" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+              <div><small>03 · 击发</small><b>左键射击，首发命中更准</b></div>
+            </div>
+          </div>
+
+          <div class="hero-foot">
+            <span>视轴雷达</span><i></i><span>逐靶复盘</span><i></i><span>角度热区</span><i></i><span>提升处方</span>
+          </div>
+        </section>
+
+        <section class="control-panel" aria-label="训练方案与参数">
+          <div class="panel-head">
+            <div>
+              <small>TRAINING PROTOCOL</small>
+              <h2>选择训练方案</h2>
+            </div>
+            <span id="active-mode-badge" class="mode-badge">综合实战</span>
+          </div>
+
+          <div id="env-row" class="env-row" role="radiogroup" aria-label="射击场景"></div>
+
+          <div id="preset-list" class="preset-list" role="radiogroup" aria-label="训练预设"></div>
+
+          <div class="tune-head">
+            <div><small>CUSTOMIZE</small><h3>参数微调 <span id="custom-mark" class="tune-state">预设</span></h3></div>
+            <span class="tune-tip">修改任意项即变为自定义</span>
+          </div>
+
+          <div class="chip-row" id="duration-row" role="group" aria-label="训练时长"></div>
+          <div id="slider-grid" class="slider-grid"></div>
+          <div class="chip-row lifetime-row" id="lifetime-row" role="group" aria-label="靶标存续时间"></div>
+
+          <div class="panel-start">
+            <button id="btn-start" class="btn-primary btn-start" type="button">
+              <span>进入训练场</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <p class="start-hint">按 <kbd>Enter</kbd> 开始 · 开始后自动锁定鼠标 · <kbd>Esc</kbd> 暂停</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ═══════════════ 训练 HUD ═══════════════ -->
+    <div id="hud" class="hud" hidden aria-label="训练实时数据">
+      <div class="hud-top">
+        <div class="hud-ident">
+          <svg class="brand-mark small" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="12.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M20 2v8M20 30v8M2 20h8M30 20h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="3.4" fill="#FF5C36"/>
+          </svg>
+          <div><small>NOW TRAINING</small><b id="hud-preset">综合实战</b></div>
+        </div>
+
+        <div class="hud-clock" id="hud-clock">
+          <div class="clock-line"><span class="clock-label">剩余时间</span><span class="clock-num" id="hud-time">45</span><i>秒</i></div>
+          <div class="clock-bar"><i id="hud-progress"></i></div>
+          <div class="clock-meta"><span id="hud-status">准备中</span><span id="hud-target-count">已命中 0</span></div>
+        </div>
+
+        <aside class="radar-panel" aria-label="视轴雷达">
+          <div class="radar-head"><span>视轴雷达</span><small>SIGHTLINE RADAR</small></div>
+          <canvas id="radar-canvas" class="radar-canvas" width="224" height="128" aria-label="视轴雷达：显示你的视角、当前靶方位与历史靶位置"></canvas>
+          <div class="radar-legend">
+            <span><i class="dot view"></i>视角</span>
+            <span><i class="dot target"></i>当前靶</span>
+            <span><i class="dot history"></i>历史靶</span>
+          </div>
+        </aside>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="hud-metrics" aria-label="实时指标">
+          <div><small>命中率</small><b id="hud-acc">—</b></div>
+          <div><small>平均反应</small><b id="hud-react">—</b></div>
+          <div><small>效率 · 靶/分</small><b id="hud-tempo">0.0</b></div>
+          <div><small>首发精度</small><b id="hud-first">—</b></div>
+        </div>
+        <div class="hud-side">
+          <div class="combo" id="combo"><small>连击</small><b><i>×</i><span id="combo-num">0</span></b></div>
+          <div class="hud-controls">
+            <span class="hud-lock-hint">鼠标已锁定 · <kbd>Esc</kbd> 暂停</span>
+            <span class="hud-fallback-hint">兼容模式：按住右键拖动转向 · 左键击发 · <kbd>Esc</kbd> 暂停</span>
+            <button id="btn-hud-pause" class="hud-pause-btn" type="button">Ⅱ 暂停</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="reticle" class="reticle" aria-hidden="true"><i class="rt"></i><i class="rr"></i><i class="rb"></i><i class="rl"></i><i class="rdot"></i></div>
+      <div id="hitmarker" class="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="pop-layer" class="pop-layer" aria-hidden="true"></div>
+      <div id="offarrow" class="offarrow" aria-hidden="true">
+        <div class="offarrow-ring"><svg viewBox="0 0 28 28"><path d="M5 14h15M13 7l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <span>目标</span>
+      </div>
+
+      <div class="touch-controls" id="touch-controls">
+        <span class="touch-tip">在画面上拖动转向</span>
+        <button id="btn-touch-fire" class="touch-fire" type="button" aria-label="开火"><b>开火</b><small>FIRE</small></button>
+      </div>
+    </div>
+
+    <!-- ═══════════════ 倒计时 ═══════════════ -->
+    <div id="countdown" class="countdown" hidden aria-live="assertive">
+      <div class="countdown-ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="2"/><circle id="countdown-arc" cx="60" cy="60" r="55" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="345.6" stroke-dashoffset="0"/></svg></div>
+      <div class="countdown-copy">
+        <small>GET READY</small>
+        <strong id="countdown-num">3</strong>
+        <span id="countdown-label">准备</span>
+      </div>
+    </div>
+
+    <!-- ═══════════════ 暂停 ═══════════════ -->
+    <div id="pause" class="overlay pause" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-card">
+        <div class="eyebrow"><span>SESSION PAUSED</span><i></i><span>计时已冻结</span></div>
+        <h2 id="pause-title">训练暂停</h2>
+        <p>时间、靶标存续与反应计时都已停住。深呼吸，想清楚下一步再继续。</p>
+        <div class="pause-stats">
+          <div><small>已进行</small><b id="pause-elapsed">0s</b></div>
+          <div><small>已命中</small><b id="pause-hits">0</b></div>
+          <div><small>命中率</small><b id="pause-acc">—</b></div>
+          <div><small>连击</small><b id="pause-streak">×0</b></div>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn-primary" type="button"><span>继续训练</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="btn-pause-end" class="btn-secondary" type="button">结束并生成复盘</button>
+        </div>
+        <div class="pause-foot">
+          <button id="btn-pause-sound" class="text-btn" type="button">声音：开</button>
+          <button id="btn-abandon" class="text-btn danger" type="button">放弃本轮，返回大厅</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════ 训练复盘 ═══════════════ -->
+    <div id="aar" class="aar" hidden role="dialog" aria-modal="true" aria-labelledby="aar-title">
+      <div class="aar-scrim" aria-hidden="true"></div>
+      <article class="aar-sheet" id="aar-sheet" tabindex="-1"></article>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./dist/app.js" defer></script>
+</body>
+</html>
