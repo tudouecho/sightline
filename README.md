@@ -2,6 +2,8 @@
 
 > **看见。转向。击发。**
 
+在线体验：<https://tudouecho.github.io/sightline/>
+
 一个完全在浏览器本地运行的 3D 反应瞄准训练小游戏：以第一人称视角面对随机出现的人形轮廓靶，在「发现目标 → 转向定位 → 精准击发」中训练反应速度与控枪稳定性。每轮训练结束都会生成一份复盘报告（AAR），从准确、反应、首发、稳定四个维度打分，并给出角度诊断与针对性的提升处方。
 
 项目使用纯原生 JavaScript（ES Modules）与 WebGL（Three.js r160），**无后端、无账号、无外部素材、无网络请求**：所有贴图、枪模与音效都在运行时程序化生成，成绩只保存在浏览器的 `localStorage` 中。
@@ -33,6 +35,15 @@ npm start          # 启动本地静态服务器
 - 构建后再直接双击 `index.html`（`file://`）即可离线运行。
 - 修改源码后重新 `npm run build` 即可；`node tools/build.mjs --no-minify` 可输出未压缩版本。
 
+## 部署（GitHub Pages）
+
+线上版本由 [`.github/workflows/pages.yml`](.github/workflows/pages.yml) 自动构建并发布到 GitHub Pages。
+
+- 每次推送到 `main` 或手动触发 **Deploy GitHub Pages** 工作流时，GitHub Actions 会依次执行 `npm ci`、`npm run test:unit`、`npm run build`。
+- 发布制品只包含 `index.html`、`styles.css`、构建后的 `dist/app.js` 与设计文档，由 `actions/deploy-pages` 部署；仓库中的 `dist/` 仍然不入库。
+- 仓库 **Settings → Pages → Build and deployment → Source** 需设为 **GitHub Actions**。不要选 “Deploy from a branch”：源码分支里没有 `dist/app.js`，页面只会加载静态外壳，点击按钮不会有响应。
+- 构建或部署失败时，在仓库 **Actions** 页查看日志；修复后重新推送或在工作流页面手动重跑。
+
 ## 操作说明
 
 | 场景 | 操作 |
@@ -61,6 +72,7 @@ sightline-3d/
 ├── styles.css                 # 视觉样式与响应式布局
 ├── server.mjs                 # 零依赖 Node 静态文件服务器
 ├── package.json
+├── .github/workflows/pages.yml  # GitHub Pages：云端构建、测试与发布
 ├── src/
 │   ├── main.js                # 应用控制器：大厅、训练循环、复盘、输入、存档
 │   ├── config.js              # 训练参数、预设、校验等纯函数
